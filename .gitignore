@@ -24,3 +24,7 @@ Thumbs.db
 
 # Archives
 *.zip
+
+# Local backup files
+dashboard_backup_before_forecast.py
+whatif/forecast_sklearn_backup.py
