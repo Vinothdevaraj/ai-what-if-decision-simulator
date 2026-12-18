@@ -1,3 +1,5 @@
+![AI What-If Decision Simulator](docs/images/project_banner.png)
+
 # AI What-If Decision Simulator
 
 ### A Data Science project for business decision-making, scenario simulation, and risk analysis.
