@@ -110,17 +110,37 @@ class WalmartScenarioEngine:
             raise ValueError(f"data is missing required columns: {sorted(missing)}")
 
         df = data.copy()
-        for col in ("units", "revenue", "price"):
+        numeric_columns = ["units", "revenue", "price"]
+
+        for col in numeric_columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
-        if df[list(REQUIRED_COLUMNS)].isna().any().any():
-            raise ValueError("units, revenue and price must contain valid numeric values")
-        if (df[["units", "revenue", "price"]] <= 0).any().any():
-            raise ValueError("units, revenue and price must all be greater than zero")
+
+        if df[numeric_columns].isna().any().any():
+            raise ValueError(
+                "units, revenue and price must contain finite numeric values"
+            )
+
+        if not np.isfinite(df[numeric_columns].to_numpy(dtype=float)).all():
+            raise ValueError(
+                "units, revenue and price must contain finite numeric values"
+            )
+
+        if (df[numeric_columns] <= 0).any().any():
+            raise ValueError(
+                "units, revenue and price must all be greater than zero"
+            )
 
         if "week_start" in df.columns:
-            df["week_start"] = pd.to_datetime(df["week_start"], errors="coerce")
+            df["week_start"] = pd.to_datetime(
+                df["week_start"], format="mixed", errors="coerce"
+            )
+
             if df["week_start"].isna().any():
                 raise ValueError("week_start contains invalid dates")
+
+            if df["week_start"].duplicated().any():
+                raise ValueError("duplicate week_start dates found")
+
             df = df.sort_values("week_start")
         elif "wm_yr_wk" in df.columns:
             if df["wm_yr_wk"].duplicated().any():
@@ -135,8 +155,19 @@ class WalmartScenarioEngine:
 
     @classmethod
     def from_csv(cls, path: str | Path) -> "WalmartScenarioEngine":
-        return cls(pd.read_csv(path))
+        csv_path = Path(path)
 
+        if not csv_path.is_file():
+            raise FileNotFoundError(f"CSV file not found: {csv_path}")
+
+        try:
+            data = pd.read_csv(csv_path)
+        except pd.errors.EmptyDataError as exc:
+            raise ValueError(f"CSV file is empty: {csv_path}") from exc
+        except pd.errors.ParserError as exc:
+            raise ValueError(f"CSV file could not be parsed: {csv_path}") from exc
+
+        return cls(data)
     def run(
         self,
         price_change_pct: float,
@@ -148,12 +179,62 @@ class WalmartScenarioEngine:
         lookback: int = 52,
     ) -> WalmartScenarioResult:
         """Run a paired bootstrap scenario using an explicit elasticity assumption."""
+        parameters = {
+            "price_change_pct": price_change_pct,
+            "elasticity": elasticity,
+            "elasticity_sd": elasticity_sd,
+        }
+
+        # Validate numeric simulation parameters.
+        for name, value in parameters.items():
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{name} must be a finite number")
+
+            try:
+                numeric_value = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{name} must be a finite number") from None
+
+            if not np.isfinite(numeric_value):
+                raise ValueError(f"{name} must be finite")
+
+            parameters[name] = numeric_value
+
+        price_change_pct = parameters["price_change_pct"]
+        elasticity = parameters["elasticity"]
+        elasticity_sd = parameters["elasticity_sd"]
+
+        # Validate integer parameters.
+        integer_parameters = {
+            "horizon": horizon,
+            "n_sims": n_sims,
+            "seed": seed,
+            "lookback": lookback,
+        }
+
+        for name, value in integer_parameters.items():
+            if isinstance(value, (bool, np.bool_)) or not isinstance(
+                value, (int, np.integer)
+            ):
+                raise ValueError(f"{name} must be an integer")
+
+        if horizon < 1:
+            raise ValueError("horizon must be at least 1")
+
+        if n_sims < 100:
+            raise ValueError("n_sims must be at least 100")
+
+        if lookback < 1:
+            raise ValueError("lookback must be at least 1")
+
+        if seed < 0:
+            raise ValueError("seed cannot be negative")
+
         if price_change_pct <= -100:
             raise ValueError("price_change_pct must be greater than -100")
+
         if elasticity_sd < 0:
             raise ValueError("elasticity_sd cannot be negative")
-        if horizon < 1 or n_sims < 100 or lookback < 1:
-            raise ValueError("horizon/lookback must be positive and n_sims must be at least 100")
 
         recent = self.data.tail(min(lookback, len(self.data)))
         rng = np.random.default_rng(seed)
