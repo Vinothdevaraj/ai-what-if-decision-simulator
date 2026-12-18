@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from whatif.forecast import WalmartForecaster
 
 st.set_page_config(
     page_title="Walmart Retail Intelligence",
@@ -350,6 +351,115 @@ with st.expander("Assumptions, methodology and limitations"):
           seasonality, promotions, inventory and product mix may affect outcomes.
         """
     )
+# ---------- Weekly sales forecasting ----------
+st.divider()
+st.subheader("05 · Weekly Sales Forecast")
+
+st.markdown(
+    '<p class="section-note">Weekly sales projections using a '
+    'trend-seasonal forecasting method.</p>',
+    unsafe_allow_html=True,
+)
+
+forecast_horizon = st.slider(
+    "Forecast horizon (weeks)",
+    min_value=4,
+    max_value=52,
+    value=12,
+    step=4,
+    key="forecast_horizon",
+)
+
+try:
+    forecaster = WalmartForecaster(df)
+    forecast_results = forecaster.forecast(forecast_horizon)
+
+    units_forecast = forecast_results["units"].copy()
+    evaluation = forecaster.evaluate(test_size=26)
+
+    units_metrics = forecaster.metrics(
+        evaluation["units"]["actual"],
+        evaluation["units"]["trend_seasonal"],
+    )
+
+    revenue_metrics = forecaster.metrics(
+        evaluation["revenue"]["actual"],
+        evaluation["revenue"]["trend_seasonal"],
+    )
+
+    revenue_forecast = forecast_results["revenue"].copy()
+
+    total_units = units_forecast["prediction"].sum()
+    total_revenue = revenue_forecast["prediction"].sum()
+
+    forecast_end = units_forecast["week_start"].iloc[-1]
+    st.markdown("### Forecast Model Evaluation")
+    st.caption("26-week chronological walk-forward evaluation")
+
+    eval1, eval2, eval3 = st.columns(3)
+
+    eval1.metric("Units MAE", f"{units_metrics['MAE']:,.0f}")
+    eval2.metric("Units RMSE", f"{units_metrics['RMSE']:,.0f}")
+    eval3.metric("Units MAPE", f"{units_metrics['MAPE']:.2f}%")
+
+    rev1, rev2, rev3 = st.columns(3)
+
+    rev1.metric("Revenue MAE", f"${revenue_metrics['MAE']:,.0f}")
+    rev2.metric("Revenue RMSE", f"${revenue_metrics['RMSE']:,.0f}")
+    rev3.metric("Revenue MAPE", f"{revenue_metrics['MAPE']:.2f}%")
+
+    fc1, fc2, fc3 = st.columns(3)
+
+    fc1.metric("Forecast units", f"{total_units:,.0f}")
+    fc2.metric("Forecast revenue", f"${total_revenue:,.0f}")
+    fc3.metric("Forecast horizon", f"{forecast_horizon} weeks")
+
+
+    forecast_chart = pd.DataFrame({
+        "week_start": pd.concat(
+            [df["week_start"], units_forecast["week_start"]],
+            ignore_index=True,
+        ),
+        "units": pd.concat(
+            [df["units"], units_forecast["prediction"]],
+            ignore_index=True,
+        ),
+        "type": (
+            ["Historical"] * len(df)
+            + ["Forecast"] * len(units_forecast)
+        ),
+    })
+
+    fig = px.line(
+        forecast_chart,
+        x="week_start",
+        y="units",
+        color="type",
+        color_discrete_map={
+            "Historical": COLORS["blue"],
+            "Forecast": COLORS["orange"],
+        },
+        title="Historical vs. forecasted weekly units",
+    )
+
+    fig.update_layout(yaxis_title="Units sold")
+    st.plotly_chart(polish(fig), width="stretch")
+
+    with st.expander("View weekly forecast data"):
+        forecast_table = pd.DataFrame({
+            "Week": units_forecast["week_start"],
+            "Predicted units": units_forecast["prediction"],
+            "Predicted revenue": revenue_forecast["prediction"],
+        })
+
+        st.dataframe(
+            forecast_table,
+            width="stretch",
+            hide_index=True,
+        )
+
+except Exception as exc:
+    st.error(f"Forecast could not be generated: {exc}")
 
 st.divider()
 st.caption(
