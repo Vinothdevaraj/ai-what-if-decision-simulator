@@ -94,6 +94,13 @@ The simulator follows this workflow:
 | SciPy | Statistical calculations |
 | Pytest | Automated testing |
 
+
+## Project Visualization
+
+### Walmart M5 Price Scenario
+
+![Walmart M5 What-If Simulation](docs/images/walmart_scenario_chart.png)
+
 ## Walmart M5 Scenario Example
 
 Example scenario:
@@ -305,3 +312,4 @@ The goal is to transform historical data and business assumptions into understan
 
 Built using Python, statistical modelling, Monte Carlo simulation, and real-world retail data.
 
+    
