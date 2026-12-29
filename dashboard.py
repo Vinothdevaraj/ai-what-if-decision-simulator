@@ -74,15 +74,15 @@ def load_data(file_bytes=None):
         from io import BytesIO
         data = pd.read_csv(BytesIO(file_bytes))
     else:
-          project_dir = Path(__file__).resolve().parent
+        project_dir = Path(__file__).resolve().parent
 
-candidates = [
-    project_dir / "data" / "walmart_m5_weekly.csv",
-    project_dir / "walmart_m5_weekly.csv",
-]     
- source = next((p for p in candidates if p.exists()), None)
+        candidates = [
+            project_dir / "data" / "walmart_m5_weekly.csv",
+            project_dir / "walmart_m5_weekly.csv",
+        ]     
+        source = next((p for p in candidates if p.exists()), None)
         if source is None:
-            return None
+           return None
         data = pd.read_csv(source)
 
     required = {"week_start", "week_end", "units", "revenue", "price"}
