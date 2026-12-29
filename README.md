@@ -344,10 +344,13 @@ These limitations should be considered before using outputs for real business de
 
 ---
 
-## Author
+## Dashboard Preview
 
-**Data Science Portfolio Project**
+### 1. Dashboard Overview
+![Dashboard Overview](docs/images/dashboard_overview.png)
 
-Built using Python, statistical modelling, Monte Carlo simulation, forecasting, and real-world retail data.
+### 2. What-If Simulation
+![What-If Simulation](docs/images/whatif_simulation.png)
 
-[GitHub Repository](https://github.com/Vinothdevaraj/ai-what-if-decision-simulator)
+### 3. Weekly Sales Forecast
+![Weekly Sales Forecast](docs/images/forecast_dashboard.png)
